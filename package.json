@@ -1,0 +1,33 @@
+{
+  "name": "noon-project-v2",
+  "version": "1.0.0",
+  "description": "Noon onsite master tracker rebuilt for Vercel, Google Sheets, and Apps Script.",
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "seed:apps-script": "node scripts/seed-apps-script.mjs",
+    "verify:apps-script": "node scripts/verify-apps-script.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@rsagiev/gantt-task-react-19": "^0.3.9",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.7.0",
+    "next": "^16.2.1",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.5.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.4",
+    "eslint-config-next": "^16.2.1",
+    "typescript": "^5.9.3"
+  }
+}

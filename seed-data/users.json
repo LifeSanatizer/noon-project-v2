@@ -1,0 +1,58 @@
+[
+  {
+    "userId": "mgr-sara",
+    "name": "Sara Ahmed",
+    "email": "sara@noon.com",
+    "role": "manager",
+    "market": "UAE",
+    "timeZone": "Asia/Dubai",
+    "availabilityStatus": "in",
+    "outUntil": "",
+    "availabilityNote": "",
+    "isActive": true,
+    "phone": "",
+    "avatarUrl": ""
+  },
+  {
+    "userId": "onsite-lina",
+    "name": "Lina Faris",
+    "email": "lina@noon.com",
+    "role": "onsite",
+    "market": "UAE",
+    "timeZone": "Asia/Dubai",
+    "availabilityStatus": "in",
+    "outUntil": "",
+    "availabilityNote": "",
+    "isActive": true,
+    "phone": "",
+    "avatarUrl": ""
+  },
+  {
+    "userId": "onsite-rayan",
+    "name": "Rayan Ali",
+    "email": "rayan@noon.com",
+    "role": "onsite",
+    "market": "UAE",
+    "timeZone": "Asia/Dubai",
+    "availabilityStatus": "in",
+    "outUntil": "",
+    "availabilityNote": "",
+    "isActive": true,
+    "phone": "",
+    "avatarUrl": ""
+  },
+  {
+    "userId": "design-mona",
+    "name": "Mona Youssef",
+    "email": "mona@noon.com",
+    "role": "design",
+    "market": "Shared",
+    "timeZone": "Asia/Dubai",
+    "availabilityStatus": "in",
+    "outUntil": "",
+    "availabilityNote": "",
+    "isActive": true,
+    "phone": "",
+    "avatarUrl": ""
+  }
+]

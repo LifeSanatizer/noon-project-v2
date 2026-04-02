@@ -1,0 +1,254 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { createSession, requireRoleAccess } from "@/lib/auth/server";
+import { getDefaultPathForRole, getRolePassword, SESSION_COOKIE_NAME } from "@/lib/auth/shared";
+import { addDays, todayIso } from "@/lib/date";
+import { createTask, createUser, deleteTask, updateTask, updateUser } from "@/lib/store";
+import type { Role } from "@/lib/types";
+import {
+  availabilityUpdateSchema,
+  coverageActionSchema,
+  getValidationErrorMessage,
+  signInSchema,
+  taskCreateSchema,
+  taskUpdateSchema,
+  userCreateSchema,
+} from "@/lib/validation";
+
+function getString(formData: FormData, key: string) {
+  return String(formData.get(key) ?? "").trim();
+}
+
+function getActorLabel(role: Role) {
+  if (role === "manager") return "Manager";
+  if (role === "design") return "Design";
+  return "Onsite";
+}
+
+function getDriveLinks(formData: FormData) {
+  return ["brandAssetsLink", "additionalDriveLink1", "additionalDriveLink2", "additionalDriveLink3"]
+    .map((key) => getString(formData, key))
+    .filter(Boolean)
+    .join("\n");
+}
+
+export async function signInAction(formData: FormData) {
+  const parsed = signInSchema.safeParse({
+    role: getString(formData, "role"),
+    password: getString(formData, "password"),
+    next: getString(formData, "next"),
+  });
+
+  if (!parsed.success) {
+    redirect("/login?error=invalid");
+  }
+
+  const { role, password, next: nextPath } = parsed.data;
+  const expectedPassword = getRolePassword(role);
+
+  if (!expectedPassword || password !== expectedPassword) {
+    redirect("/login?error=invalid");
+  }
+
+  await createSession(role);
+  redirect(nextPath || getDefaultPathForRole(role));
+}
+
+export async function signOutAction() {
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+  redirect("/login");
+}
+
+export async function createTaskAction(formData: FormData) {
+  const session = await requireRoleAccess(["manager"]);
+  const parsed = taskCreateSchema.safeParse({
+    campaignName: getString(formData, "campaignName"),
+    brand: getString(formData, "brand"),
+    category: getString(formData, "category"),
+    requestType: getString(formData, "requestType"),
+    market: getString(formData, "market"),
+    priority: getString(formData, "priority") || "P2",
+    workflowStatus: getString(formData, "workflowStatus") || "wip",
+    assignedOwner: getString(formData, "assignedOwner"),
+    backupOwner: getString(formData, "backupOwner"),
+    requestedStartDate: getString(formData, "requestedStartDate"),
+    requestedEndDate: getString(formData, "requestedEndDate"),
+    commercialRequester: getString(formData, "commercialRequester"),
+    brandAssetsLink: getDriveLinks(formData),
+    notes: getString(formData, "notes"),
+    lastUpdatedBy: getActorLabel(session.role),
+  });
+
+  if (!parsed.success) {
+    throw new Error(getValidationErrorMessage(parsed.error));
+  }
+
+  const task = await createTask(parsed.data, { actor: getActorLabel(session.role), source: "Manager dashboard form" });
+
+  revalidatePath("/");
+  revalidatePath("/manager");
+  redirect(`/tasks/${task.taskId}`);
+}
+
+export async function updateTaskAction(taskId: string, formData: FormData) {
+  const session = await requireRoleAccess(["manager", "onsite", "design"]);
+  const actor = getActorLabel(session.role);
+  const parsed = taskUpdateSchema.safeParse({
+    campaignName: getString(formData, "campaignName"),
+    brand: getString(formData, "brand"),
+    category: getString(formData, "category"),
+    requestType: getString(formData, "requestType"),
+    market: getString(formData, "market"),
+    priority: getString(formData, "priority"),
+    workflowStatus: getString(formData, "workflowStatus"),
+    assignedOwner: getString(formData, "assignedOwner"),
+    backupOwner: getString(formData, "backupOwner"),
+    requestedStartDate: getString(formData, "requestedStartDate"),
+    requestedEndDate: getString(formData, "requestedEndDate"),
+    briefSentDate: getString(formData, "briefSentDate"),
+    deploymentStatus: getString(formData, "deploymentStatus") as
+      | "Not started"
+      | "Ready to deploy"
+      | "Go live today"
+      | "Live"
+      | "Completed"
+      | "Cancelled"
+      | "Paused"
+      | "Delayed - stock"
+      | "Delayed - brand"
+      | "Delayed - other",
+    designOwner: getString(formData, "designOwner"),
+    finalAssetsLink: getString(formData, "finalAssetsLink"),
+    brandAssetsLink: getDriveLinks(formData),
+    additionalDriveLink: getString(formData, "additionalDriveLink"),
+    actualGoLiveDate: getString(formData, "actualGoLiveDate"),
+    actualEndDate: getString(formData, "actualEndDate"),
+    snoozeUntil: getString(formData, "snoozeUntil"),
+    notes: getString(formData, "notes"),
+    lastUpdatedBy: actor,
+  });
+
+  if (!parsed.success) {
+    throw new Error(getValidationErrorMessage(parsed.error));
+  }
+
+  await updateTask(taskId, parsed.data, { actor, source: "Task detail form" });
+
+  revalidatePath("/");
+  revalidatePath("/manager");
+  revalidatePath("/design");
+  revalidatePath(`/tasks/${taskId}`);
+  revalidatePath("/onsite/[ownerId]", "page");
+  redirect(`/tasks/${taskId}`);
+}
+
+export async function deleteTaskAction(taskId: string) {
+  const session = await requireRoleAccess(["manager"]);
+  await deleteTask(taskId, { actor: getActorLabel(session.role), source: "Task detail delete" });
+
+  revalidatePath("/");
+  revalidatePath("/manager");
+  revalidatePath("/design");
+  revalidatePath("/onsite");
+  revalidatePath("/onsite/[ownerId]", "page");
+  redirect("/manager");
+}
+
+export async function createUserAction(formData: FormData) {
+  const session = await requireRoleAccess(["manager"]);
+  const parsed = userCreateSchema.safeParse({
+    name: getString(formData, "name"),
+    email: getString(formData, "email"),
+    role: getString(formData, "role") || "onsite",
+    market: getString(formData, "market"),
+    timeZone: getString(formData, "timeZone"),
+    phone: getString(formData, "phone"),
+    avatarUrl: getString(formData, "avatarUrl"),
+  });
+
+  if (!parsed.success) {
+    throw new Error(getValidationErrorMessage(parsed.error));
+  }
+
+  await createUser(parsed.data, { actor: getActorLabel(session.role), source: "Manager dashboard form" });
+
+  revalidatePath("/");
+  revalidatePath("/manager");
+}
+
+export async function updateUserAvailabilityAction(userId: string, actor: string, formData: FormData) {
+  const session = await requireRoleAccess(actor === "Manager" ? ["manager"] : ["manager", "onsite"]);
+  const availabilityStatus = getString(formData, "availabilityStatus") || "in";
+  const parsed = availabilityUpdateSchema.safeParse({
+    availabilityStatus,
+    outUntil: availabilityStatus === "out" ? getString(formData, "outUntil") || todayIso() : "",
+    availabilityNote: availabilityStatus === "out" ? getString(formData, "availabilityNote") : "",
+  });
+
+  if (!parsed.success) {
+    throw new Error(getValidationErrorMessage(parsed.error));
+  }
+
+  const actorLabel = getActorLabel(session.role);
+
+  await updateUser(userId, {
+    availabilityStatus: parsed.data.availabilityStatus,
+    outUntil: parsed.data.outUntil,
+    availabilityNote: parsed.data.availabilityNote,
+  }, {
+    actor: actorLabel,
+    source: session.role === "manager" ? "Manager availability panel" : "Onsite availability panel",
+  });
+
+  revalidatePath("/");
+  revalidatePath("/manager");
+  revalidatePath("/onsite");
+  revalidatePath(`/onsite/${userId}`);
+}
+
+export async function updateTaskCoverageAction(taskId: string, formData: FormData) {
+  const session = await requireRoleAccess(["manager"]);
+  const parsed = coverageActionSchema.safeParse({
+    reassignedOwner: getString(formData, "reassignedOwner"),
+    holdDays: getString(formData, "holdDays") || "0",
+  });
+
+  if (!parsed.success) {
+    throw new Error(getValidationErrorMessage(parsed.error));
+  }
+
+  const reassignedOwner = parsed.data.reassignedOwner;
+  const holdDays = parsed.data.holdDays;
+  const today = todayIso();
+
+  const patch: Parameters<typeof updateTask>[1] = {
+    lastUpdatedBy: getActorLabel(session.role),
+  };
+
+  if (reassignedOwner) {
+    patch.assignedOwner = reassignedOwner;
+    patch.snoozeUntil = "";
+  } else if (holdDays > 0) {
+    patch.snoozeUntil = addDays(today, holdDays);
+    patch.deploymentStatus = "Delayed - other";
+  }
+
+  if (!reassignedOwner && holdDays <= 0) {
+    return;
+  }
+
+  await updateTask(taskId, patch, { actor: getActorLabel(session.role), source: "Coverage panel" });
+
+  revalidatePath("/manager");
+  revalidatePath(`/tasks/${taskId}`);
+}

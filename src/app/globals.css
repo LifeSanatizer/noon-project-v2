@@ -1106,41 +1106,6 @@ html[data-first-load-screen="skip"] .first-load-screen {
   opacity: 0.32;
 }
 
-.top-nav-theme-morning {
-  background:
-    linear-gradient(180deg, rgba(44, 76, 154, 0.4), rgba(26, 27, 38, 0.82)),
-    rgba(26, 27, 38, 0.84);
-}
-
-.top-nav-theme-morning .top-nav-sky-glow {
-  background:
-    radial-gradient(circle at 82% 22%, rgba(255, 218, 140, 0.32), transparent 16%),
-    linear-gradient(90deg, rgba(41, 87, 181, 0.14), rgba(122, 162, 247, 0.04) 42%, transparent 75%);
-}
-
-.top-nav-theme-morning .top-nav-orb {
-  background: radial-gradient(circle, rgba(255, 237, 181, 0.95), rgba(255, 208, 112, 0.55) 58%, transparent 72%);
-  box-shadow: 0 0 38px rgba(255, 208, 112, 0.2);
-}
-
-.top-nav-theme-morning .top-nav-dune-back {
-  background: linear-gradient(90deg, rgba(194, 145, 80, 0.08), rgba(219, 183, 113, 0.28), rgba(194, 145, 80, 0.08));
-}
-
-.top-nav-theme-morning .top-nav-dune-front {
-  background: linear-gradient(90deg, rgba(125, 85, 36, 0.12), rgba(210, 158, 84, 0.35), rgba(125, 85, 36, 0.12));
-}
-
-.top-nav-theme-morning .top-nav-cloud {
-  opacity: 0.72;
-  animation: desert-cloud-drift 28s linear infinite;
-}
-
-.top-nav-theme-morning .top-nav-cloud-2 {
-  animation-duration: 34s;
-  animation-delay: -10s;
-}
-
 .top-nav-theme-evening {
   background:
     linear-gradient(180deg, rgba(119, 74, 154, 0.34), rgba(26, 27, 38, 0.84)),

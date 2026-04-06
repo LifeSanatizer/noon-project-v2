@@ -4,7 +4,6 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { BuiltByVinuFooter } from "@/components/built-by-vinu-footer";
 import { FirstLoadDesertScreen } from "@/components/first-load-desert-screen";
-import { TestMenu } from "@/components/test-menu";
 import { TopBar } from "@/components/top-bar";
 import { getSession } from "@/lib/auth/server";
 import "@rsagiev/gantt-task-react-19/dist/index.css";
@@ -31,7 +30,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <TopBar sessionRole={session?.role ?? null} />
           <main>{children}</main>
           <BuiltByVinuFooter />
-          <TestMenu />
         </div>
         <Analytics />
         <SpeedInsights />

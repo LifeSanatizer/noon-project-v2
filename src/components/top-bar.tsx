@@ -11,7 +11,6 @@ import {
   defaultEasterEggSettings,
   EASTER_EGG_EVENT,
   readEasterEggSettings,
-  readThemeOverride,
 } from "@/lib/easter-eggs";
 import type { ManagerDashboard, Role, Task, User } from "@/lib/types";
 
@@ -42,8 +41,7 @@ function getDubaiHour(date: Date) {
 
 function getTopBarTheme(date: Date) {
   const dubaiHour = getDubaiHour(date);
-  if (dubaiHour >= 5 && dubaiHour < 16) return "morning";
-  if (dubaiHour >= 16 && dubaiHour < 20) return "evening";
+  if (dubaiHour >= 6 && dubaiHour < 18) return "evening";
   return "night";
 }
 
@@ -96,7 +94,6 @@ export function TopBar({ sessionRole }: TopBarProps) {
   const pathname = usePathname();
   const [profile, setProfile] = useState<ActiveProfile>(baseProfile);
   const [now, setNow] = useState<Date | null>(null);
-  const [themeOverride, setThemeOverride] = useState("auto");
   const [eggSettings, setEggSettings] = useState(defaultEasterEggSettings);
   const [managerHealth, setManagerHealth] = useState<ManagerDashboard | null>(null);
 
@@ -209,18 +206,6 @@ export function TopBar({ sessionRole }: TopBarProps) {
   }, []);
 
   useEffect(() => {
-    const syncThemeOverride = () => setThemeOverride(readThemeOverride());
-    syncThemeOverride();
-    window.addEventListener("noon-theme-override-change", syncThemeOverride);
-    window.addEventListener("storage", syncThemeOverride);
-
-    return () => {
-      window.removeEventListener("noon-theme-override-change", syncThemeOverride);
-      window.removeEventListener("storage", syncThemeOverride);
-    };
-  }, []);
-
-  useEffect(() => {
     const syncEasterEggs = () => {
       const next = readEasterEggSettings();
       setEggSettings(next);
@@ -271,7 +256,7 @@ export function TopBar({ sessionRole }: TopBarProps) {
   );
 
   const resolvedNow = now ?? new Date("2026-01-01T00:00:00.000Z");
-  const theme = themeOverride === "auto" ? getTopBarTheme(resolvedNow) : themeOverride;
+  const theme = getTopBarTheme(resolvedNow);
   const dubaiDate = now ? formatDubaiDate(now) : "";
   const holidayActive = eggSettings.holidaySkin || isHolidayWindow(resolvedNow);
   const microMessage = now && eggSettings.microMessages ? getDubaiMicroMessage(now, managerHealth) : "";

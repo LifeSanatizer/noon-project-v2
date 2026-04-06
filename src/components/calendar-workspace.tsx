@@ -553,7 +553,7 @@ export function CalendarWorkspace({ events, availabilityEntries, users, canEdit 
               <article className="calendar-impact-card" key={item.event.eventId}>
                 <strong>{item.event.title}</strong>
                 <span>
-                  {item.event.startDate} to {item.event.endDate} · {item.event.plannerType} · {item.owner?.name || "Unassigned"}
+                  {item.event.startDate} to {item.event.endDate} - {item.event.plannerType} - {item.owner?.name || "Unassigned"}
                 </span>
                 <p>{item.conflictingEntries.map((entry) => entry.entryType.replace(/_/g, " ")).join(", ") || "Owner marked out today"}</p>
               </article>
@@ -586,7 +586,7 @@ export function CalendarWorkspace({ events, availabilityEntries, users, canEdit 
                   <button className="calendar-month-grid-label calendar-month-grid-label-button" key={`${event.eventId}-label`} onClick={() => (canEdit ? openEditForm(event) : undefined)} type="button">
                     <strong>{event.title}</strong>
                     <span>
-                      {event.phaseLabel || event.slotLabel || ownerName} · {event.market}
+                      {event.phaseLabel || event.slotLabel || ownerName} - {event.market}
                     </span>
                   </button>
                   {monthDays.map((day) => {

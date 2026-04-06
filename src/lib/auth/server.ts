@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { Role } from "@/lib/types";
 import {
   createSessionToken,
+  getDefaultPathForSession,
   getDefaultPathForRole,
   hasRequiredRole,
   SESSION_COOKIE_NAME,
@@ -15,9 +16,9 @@ export async function getSession() {
   return verifySessionToken(cookieStore.get(SESSION_COOKIE_NAME)?.value);
 }
 
-export async function createSession(role: Role) {
+export async function createSession(role: Role, options?: { userId?: string; userName?: string }) {
   const cookieStore = await cookies();
-  const token = await createSessionToken(role);
+  const token = await createSessionToken(role, options);
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -45,7 +46,7 @@ export async function requireRoleAccess(allowedRoles: Role[]) {
   }
 
   if (!hasRequiredRole(session.role, allowedRoles)) {
-    redirect(getDefaultPathForRole(session.role));
+    redirect(getDefaultPathForSession(session));
   }
 
   return session;

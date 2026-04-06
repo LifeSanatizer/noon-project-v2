@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className={jetBrainsMono.className}>
         <FirstLoadDesertScreen sessionRole={session?.role ?? null} />
         <div className="shell">
-          <TopBar sessionRole={session?.role ?? null} />
+          <TopBar sessionRole={session?.role ?? null} sessionUserId={session?.userId ?? null} sessionUserName={session?.userName ?? null} />
           <main>{children}</main>
           <BuiltByVinuFooter />
         </div>

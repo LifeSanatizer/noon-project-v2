@@ -48,6 +48,7 @@ const multilineUrlString = z
 
 export const signInSchema = z.object({
   role: z.enum(["manager", "onsite", "design"]),
+  userId: optionalTrimmedString(80),
   password: z.string().min(1, "Access code is required."),
   next: z.string().trim().default(""),
 });

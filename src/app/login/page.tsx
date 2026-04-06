@@ -1,28 +1,24 @@
 import { redirect } from "next/navigation";
-import { LockKeyhole, LogIn } from "lucide-react";
-import { signInAction } from "@/app/actions";
+import { LockKeyhole } from "lucide-react";
+import { LoginForm } from "@/components/login-form";
 import { PageHeader } from "@/components/page-header";
 import { getSession } from "@/lib/auth/server";
-import { getConfiguredRoles, getDefaultPathForRole } from "@/lib/auth/shared";
+import { getConfiguredRoles, getDefaultPathForSession } from "@/lib/auth/shared";
+import { getUsers } from "@/lib/store";
 
 type LoginPageProps = {
   searchParams?: Promise<{ next?: string; error?: string }>;
 };
 
-const roleLabels = {
-  manager: "Manager",
-  onsite: "Onsite",
-  design: "Design",
-} as const;
-
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const session = await getSession();
   if (session) {
-    redirect(getDefaultPathForRole(session.role));
+    redirect(getDefaultPathForSession(session));
   }
 
   const params = searchParams ? await searchParams : {};
   const roles = getConfiguredRoles();
+  const users = await getUsers();
 
   return (
     <div className="page-stack">
@@ -43,30 +39,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         {roles.length === 0 ? (
           <p className="empty-state">No auth roles are configured yet. Add the auth env vars before using this build.</p>
         ) : (
-          <>
-            {params.error === "invalid" ? <p className="auth-error">That role or access code was not accepted.</p> : null}
-            <form action={signInAction} className="field-grid auth-grid">
-              <input name="next" type="hidden" value={params.next || ""} />
-              <label>
-                Role
-                <select defaultValue={roles[0]} name="role">
-                  {roles.map((role) => (
-                    <option key={role} value={role}>
-                      {roleLabels[role]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Access code
-                <input name="password" placeholder="Enter shared access code" required type="password" />
-              </label>
-              <button className="primary-button auth-submit" type="submit">
-                <LogIn size={16} />
-                Sign in
-              </button>
-            </form>
-          </>
+          <LoginForm error={params.error} nextPath={params.next || ""} roles={roles} users={users} />
         )}
       </section>
     </div>

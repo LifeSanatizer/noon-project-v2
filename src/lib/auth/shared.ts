@@ -5,6 +5,8 @@ export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 12;
 
 export type AuthSession = {
   role: Role;
+  userId?: string;
+  userName?: string;
   issuedAt: string;
   expiresAt: string;
 };
@@ -65,6 +67,14 @@ export function getDefaultPathForRole(role: Role) {
   return "/onsite";
 }
 
+export function getDefaultPathForSession(session: Pick<AuthSession, "role" | "userId">) {
+  if (session.role === "onsite" && session.userId) {
+    return `/onsite/${session.userId}`;
+  }
+
+  return getDefaultPathForRole(session.role);
+}
+
 export function getAllowedRolesForPath(pathname: string): Role[] | null {
   if (
     pathname.startsWith("/login") ||
@@ -102,11 +112,13 @@ export function hasRequiredRole(role: Role, allowedRoles: Role[]) {
   return allowedRoles.includes(role);
 }
 
-export async function createSessionToken(role: Role) {
+export async function createSessionToken(role: Role, options?: { userId?: string; userName?: string }) {
   const issuedAt = new Date();
   const expiresAt = new Date(issuedAt.getTime() + SESSION_MAX_AGE_SECONDS * 1000);
   const session: AuthSession = {
     role,
+    userId: options?.userId || undefined,
+    userName: options?.userName || undefined,
     issuedAt: issuedAt.toISOString(),
     expiresAt: expiresAt.toISOString(),
   };
@@ -131,12 +143,22 @@ export async function verifySessionToken(token?: string | null): Promise<AuthSes
       return null;
     }
 
+    if (payload.userId !== undefined && typeof payload.userId !== "string") {
+      return null;
+    }
+
+    if (payload.userName !== undefined && typeof payload.userName !== "string") {
+      return null;
+    }
+
     if (Date.parse(payload.expiresAt) <= Date.now()) {
       return null;
     }
 
     return {
       role: payload.role,
+      userId: payload.userId,
+      userName: payload.userName,
       issuedAt: payload.issuedAt,
       expiresAt: payload.expiresAt,
     };

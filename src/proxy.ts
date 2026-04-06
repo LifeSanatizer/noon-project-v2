@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { getAllowedRolesForPath, getDefaultPathForRole, SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/shared";
+import { getAllowedRolesForPath, getDefaultPathForSession, SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/auth/shared";
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -9,7 +9,7 @@ export async function proxy(request: NextRequest) {
   if (!allowedRoles) {
     const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE_NAME)?.value);
     if (pathname === "/login" && session) {
-      return NextResponse.redirect(new URL(getDefaultPathForRole(session.role), request.url));
+      return NextResponse.redirect(new URL(getDefaultPathForSession(session), request.url));
     }
     return NextResponse.next();
   }
@@ -21,8 +21,21 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  if (session.role === "onsite" && session.userId) {
+    if (pathname === "/onsite") {
+      return NextResponse.redirect(new URL(`/onsite/${session.userId}`, request.url));
+    }
+
+    if (pathname.startsWith("/onsite/")) {
+      const ownerId = pathname.split("/")[2];
+      if (ownerId && ownerId !== session.userId) {
+        return NextResponse.redirect(new URL(`/onsite/${session.userId}`, request.url));
+      }
+    }
+  }
+
   if (!allowedRoles.includes(session.role)) {
-    return NextResponse.redirect(new URL(getDefaultPathForRole(session.role), request.url));
+    return NextResponse.redirect(new URL(getDefaultPathForSession(session), request.url));
   }
 
   return NextResponse.next();

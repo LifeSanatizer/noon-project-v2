@@ -37,7 +37,7 @@ export async function PATCH(request: Request, { params }: RouteProps) {
       return NextResponse.json({ error: getValidationErrorMessage(parsed.error) }, { status: 400 });
     }
 
-    const actor = auth.session.role === "manager" ? "Manager" : auth.session.role === "design" ? "Design" : "Onsite";
+    const actor = auth.session.userName || (auth.session.role === "manager" ? "Manager" : auth.session.role === "design" ? "Design" : "Onsite");
     const task = await updateTask(taskId, parsed.data, {
       actor,
       source: typeof parsed.data.lastUpdatedBy === "string" && parsed.data.lastUpdatedBy ? parsed.data.lastUpdatedBy : "Tasks API",

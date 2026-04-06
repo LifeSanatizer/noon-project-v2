@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSession, requireRoleAccess } from "@/lib/auth/server";
-import { getDefaultPathForRole, getRolePassword, SESSION_COOKIE_NAME } from "@/lib/auth/shared";
+import { getDefaultPathForSession, getRolePassword, SESSION_COOKIE_NAME } from "@/lib/auth/shared";
 import { addDays, todayIso } from "@/lib/date";
-import { createTask, createUser, deleteTask, updateTask, updateUser } from "@/lib/store";
+import { createTask, createUser, deleteTask, getUsers, updateTask, updateUser } from "@/lib/store";
 import type { Role } from "@/lib/types";
 import {
   availabilityUpdateSchema,
@@ -22,9 +22,10 @@ function getString(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
 }
 
-function getActorLabel(role: Role) {
-  if (role === "manager") return "Manager";
-  if (role === "design") return "Design";
+function getActorLabel(session: { role: Role; userName?: string }) {
+  if (session.userName) return session.userName;
+  if (session.role === "manager") return "Manager";
+  if (session.role === "design") return "Design";
   return "Onsite";
 }
 
@@ -38,6 +39,7 @@ function getDriveLinks(formData: FormData) {
 export async function signInAction(formData: FormData) {
   const parsed = signInSchema.safeParse({
     role: getString(formData, "role"),
+    userId: getString(formData, "userId"),
     password: getString(formData, "password"),
     next: getString(formData, "next"),
   });
@@ -46,15 +48,27 @@ export async function signInAction(formData: FormData) {
     redirect("/login?error=invalid");
   }
 
-  const { role, password, next: nextPath } = parsed.data;
+  const { role, userId, password, next: nextPath } = parsed.data;
   const expectedPassword = getRolePassword(role);
 
   if (!expectedPassword || password !== expectedPassword) {
     redirect("/login?error=invalid");
   }
 
-  await createSession(role);
-  redirect(nextPath || getDefaultPathForRole(role));
+  const users = await getUsers();
+  const activeUsersForRole = users.filter((user) => user.role === role && user.isActive);
+  const selectedUser = userId ? activeUsersForRole.find((user) => user.userId === userId) ?? null : null;
+
+  if ((activeUsersForRole.length > 0 && !selectedUser) || (userId && !selectedUser)) {
+    redirect("/login?error=invalid");
+  }
+
+  await createSession(role, {
+    userId: selectedUser?.userId,
+    userName: selectedUser?.name,
+  });
+
+  redirect(nextPath || getDefaultPathForSession({ role, userId: selectedUser?.userId }));
 }
 
 export async function signOutAction() {
@@ -71,6 +85,7 @@ export async function signOutAction() {
 
 export async function createTaskAction(formData: FormData) {
   const session = await requireRoleAccess(["manager"]);
+  const actor = getActorLabel(session);
   const parsed = taskCreateSchema.safeParse({
     campaignName: getString(formData, "campaignName"),
     brand: getString(formData, "brand"),
@@ -86,14 +101,14 @@ export async function createTaskAction(formData: FormData) {
     commercialRequester: getString(formData, "commercialRequester"),
     brandAssetsLink: getDriveLinks(formData),
     notes: getString(formData, "notes"),
-    lastUpdatedBy: getActorLabel(session.role),
+    lastUpdatedBy: actor,
   });
 
   if (!parsed.success) {
     throw new Error(getValidationErrorMessage(parsed.error));
   }
 
-  const task = await createTask(parsed.data, { actor: getActorLabel(session.role), source: "Manager dashboard form" });
+  const task = await createTask(parsed.data, { actor, source: "Manager dashboard form" });
 
   revalidatePath("/");
   revalidatePath("/manager");
@@ -102,7 +117,7 @@ export async function createTaskAction(formData: FormData) {
 
 export async function updateTaskAction(taskId: string, formData: FormData) {
   const session = await requireRoleAccess(["manager", "onsite", "design"]);
-  const actor = getActorLabel(session.role);
+  const actor = getActorLabel(session);
   const parsed = taskUpdateSchema.safeParse({
     campaignName: getString(formData, "campaignName"),
     brand: getString(formData, "brand"),
@@ -154,7 +169,7 @@ export async function updateTaskAction(taskId: string, formData: FormData) {
 
 export async function deleteTaskAction(taskId: string) {
   const session = await requireRoleAccess(["manager"]);
-  await deleteTask(taskId, { actor: getActorLabel(session.role), source: "Task detail delete" });
+  await deleteTask(taskId, { actor: getActorLabel(session), source: "Task detail delete" });
 
   revalidatePath("/");
   revalidatePath("/manager");
@@ -166,6 +181,7 @@ export async function deleteTaskAction(taskId: string) {
 
 export async function createUserAction(formData: FormData) {
   const session = await requireRoleAccess(["manager"]);
+  const actor = getActorLabel(session);
   const parsed = userCreateSchema.safeParse({
     name: getString(formData, "name"),
     email: getString(formData, "email"),
@@ -180,7 +196,7 @@ export async function createUserAction(formData: FormData) {
     throw new Error(getValidationErrorMessage(parsed.error));
   }
 
-  await createUser(parsed.data, { actor: getActorLabel(session.role), source: "Manager dashboard form" });
+  await createUser(parsed.data, { actor, source: "Manager dashboard form" });
 
   revalidatePath("/");
   revalidatePath("/manager");
@@ -199,7 +215,7 @@ export async function updateUserAvailabilityAction(userId: string, actor: string
     throw new Error(getValidationErrorMessage(parsed.error));
   }
 
-  const actorLabel = getActorLabel(session.role);
+  const actorLabel = getActorLabel(session);
 
   await updateUser(userId, {
     availabilityStatus: parsed.data.availabilityStatus,
@@ -218,6 +234,7 @@ export async function updateUserAvailabilityAction(userId: string, actor: string
 
 export async function updateTaskCoverageAction(taskId: string, formData: FormData) {
   const session = await requireRoleAccess(["manager"]);
+  const actor = getActorLabel(session);
   const parsed = coverageActionSchema.safeParse({
     reassignedOwner: getString(formData, "reassignedOwner"),
     holdDays: getString(formData, "holdDays") || "0",
@@ -232,7 +249,7 @@ export async function updateTaskCoverageAction(taskId: string, formData: FormDat
   const today = todayIso();
 
   const patch: Parameters<typeof updateTask>[1] = {
-    lastUpdatedBy: getActorLabel(session.role),
+    lastUpdatedBy: actor,
   };
 
   if (reassignedOwner) {
@@ -247,7 +264,7 @@ export async function updateTaskCoverageAction(taskId: string, formData: FormDat
     return;
   }
 
-  await updateTask(taskId, patch, { actor: getActorLabel(session.role), source: "Coverage panel" });
+  await updateTask(taskId, patch, { actor, source: "Coverage panel" });
 
   revalidatePath("/manager");
   revalidatePath(`/tasks/${taskId}`);

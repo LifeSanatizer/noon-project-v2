@@ -13,6 +13,10 @@ export async function GET(_request: Request, { params }: RouteProps) {
     if (!auth.ok) return auth.response;
 
     const { ownerId } = await params;
+    if (auth.session.role === "onsite" && auth.session.userId && auth.session.userId !== ownerId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const dashboard = await getOnsiteDashboard(ownerId);
 
     if (!dashboard) {

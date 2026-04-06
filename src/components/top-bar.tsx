@@ -88,9 +88,11 @@ function getDubaiMicroMessage(date: Date, dashboard?: ManagerDashboard | null) {
 
 type TopBarProps = {
   sessionRole: Role | null;
+  sessionUserId: string | null;
+  sessionUserName: string | null;
 };
 
-export function TopBar({ sessionRole }: TopBarProps) {
+export function TopBar({ sessionRole, sessionUserId, sessionUserName }: TopBarProps) {
   const pathname = usePathname();
   const [profile, setProfile] = useState<ActiveProfile>(baseProfile);
   const [now, setNow] = useState<Date | null>(null);
@@ -108,6 +110,31 @@ export function TopBar({ sessionRole }: TopBarProps) {
           role: "workspace",
         });
         return;
+      }
+
+      async function loadSelectedSessionUser() {
+        if (!sessionUserId) {
+          setProfile({
+            label: sessionUserName || (sessionRole === "manager" ? "Manager workspace" : sessionRole === "design" ? "Design workspace" : "Onsite workspace"),
+            subtitle: sessionRole === "manager" ? "Team overview" : sessionRole === "design" ? "Asset tracking" : "Choose your workspace",
+            role: sessionRole || "workspace",
+          });
+          return true;
+        }
+
+        const response = await fetch(`/api/users/${sessionUserId}`);
+        if (!response.ok || cancelled) return false;
+        const user = (await response.json()) as User;
+        if (cancelled) return false;
+        setProfile({
+          label: user.name,
+          subtitle: `${user.role} · ${user.market}`,
+          avatarUrl: user.avatarUrl,
+          timeZone: user.timeZone,
+          name: user.name,
+          role: user.role,
+        });
+        return true;
       }
 
       if (pathname.startsWith("/onsite/") && pathname !== "/onsite") {
@@ -160,33 +187,23 @@ export function TopBar({ sessionRole }: TopBarProps) {
       }
 
       if (pathname === "/manager") {
-        setProfile({
-          label: "Manager view",
-          subtitle: "Team overview",
-          role: "manager",
-        });
+        await loadSelectedSessionUser();
         return;
       }
 
       if (pathname === "/design") {
-        setProfile({
-          label: "Design view",
-          subtitle: "Asset tracking",
-          role: "design",
-        });
+        await loadSelectedSessionUser();
         return;
       }
 
       if (pathname === "/onsite") {
-        setProfile({
-          label: "Choose onsite user",
-          subtitle: "Open your workspace",
-          role: "onsite",
-        });
+        await loadSelectedSessionUser();
         return;
       }
 
-      setProfile(baseProfile);
+      if (!(await loadSelectedSessionUser())) {
+        setProfile(baseProfile);
+      }
     }
 
     void loadProfile();
@@ -194,7 +211,7 @@ export function TopBar({ sessionRole }: TopBarProps) {
     return () => {
       cancelled = true;
     };
-  }, [pathname, sessionRole]);
+  }, [pathname, sessionRole, sessionUserId, sessionUserName]);
 
   useEffect(() => {
     const initialFrame = window.requestAnimationFrame(() => setNow(new Date()));

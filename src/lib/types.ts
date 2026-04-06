@@ -170,6 +170,7 @@ export const activityActions = [
   "task_schedule_updated",
   "user_created",
   "user_updated",
+  "user_deleted",
   "user_availability_updated",
 ] as const;
 

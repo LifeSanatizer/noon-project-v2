@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { createSession, requireRoleAccess } from "@/lib/auth/server";
 import { getDefaultPathForSession, getRolePassword, SESSION_COOKIE_NAME } from "@/lib/auth/shared";
 import { addDays, todayIso } from "@/lib/date";
-import { createTask, createUser, deleteTask, getUsers, updateTask, updateUser } from "@/lib/store";
+import { deleteTaskCalendarEvents, syncTaskCalendarEvent } from "@/lib/calendar-store";
+import { createTask, createUser, deleteTask, deleteUser, getUsers, updateTask, updateUser } from "@/lib/store";
 import type { Role } from "@/lib/types";
 import {
   availabilityUpdateSchema,
@@ -16,6 +17,7 @@ import {
   taskCreateSchema,
   taskUpdateSchema,
   userCreateSchema,
+  userUpdateSchema,
 } from "@/lib/validation";
 
 function getString(formData: FormData, key: string) {
@@ -109,9 +111,11 @@ export async function createTaskAction(formData: FormData) {
   }
 
   const task = await createTask(parsed.data, { actor, source: "Manager dashboard form" });
+  await syncTaskCalendarEvent(task, { actor });
 
   revalidatePath("/");
   revalidatePath("/manager");
+  revalidatePath("/calendar");
   redirect(`/tasks/${task.taskId}`);
 }
 
@@ -157,10 +161,12 @@ export async function updateTaskAction(taskId: string, formData: FormData) {
     throw new Error(getValidationErrorMessage(parsed.error));
   }
 
-  await updateTask(taskId, parsed.data, { actor, source: "Task detail form" });
+  const task = await updateTask(taskId, parsed.data, { actor, source: "Task detail form" });
+  await syncTaskCalendarEvent(task, { actor });
 
   revalidatePath("/");
   revalidatePath("/manager");
+  revalidatePath("/calendar");
   revalidatePath("/design");
   revalidatePath(`/tasks/${taskId}`);
   revalidatePath("/onsite/[ownerId]", "page");
@@ -170,9 +176,11 @@ export async function updateTaskAction(taskId: string, formData: FormData) {
 export async function deleteTaskAction(taskId: string) {
   const session = await requireRoleAccess(["manager"]);
   await deleteTask(taskId, { actor: getActorLabel(session), source: "Task detail delete" });
+  await deleteTaskCalendarEvents(taskId);
 
   revalidatePath("/");
   revalidatePath("/manager");
+  revalidatePath("/calendar");
   revalidatePath("/design");
   revalidatePath("/onsite");
   revalidatePath("/onsite/[ownerId]", "page");
@@ -200,6 +208,52 @@ export async function createUserAction(formData: FormData) {
 
   revalidatePath("/");
   revalidatePath("/manager");
+  revalidatePath("/login");
+  revalidatePath("/design");
+  revalidatePath("/onsite/[ownerId]", "page");
+}
+
+export async function updateUserAction(userId: string, formData: FormData) {
+  const session = await requireRoleAccess(["manager"]);
+  const actor = getActorLabel(session);
+  const parsed = userUpdateSchema.safeParse({
+    name: getString(formData, "name"),
+    email: getString(formData, "email"),
+    role: getString(formData, "role"),
+    market: getString(formData, "market"),
+    timeZone: getString(formData, "timeZone"),
+    phone: getString(formData, "phone"),
+    avatarUrl: getString(formData, "avatarUrl"),
+    isActive: getString(formData, "isActive") === "true",
+  });
+
+  if (!parsed.success) {
+    throw new Error(getValidationErrorMessage(parsed.error));
+  }
+
+  await updateUser(userId, parsed.data, { actor, source: "Manager user management" });
+
+  revalidatePath("/");
+  revalidatePath("/manager");
+  revalidatePath("/login");
+  revalidatePath("/design");
+  revalidatePath("/onsite/[ownerId]", "page");
+}
+
+export async function deleteUserAction(userId: string) {
+  const session = await requireRoleAccess(["manager"]);
+
+  if (session.userId && session.userId === userId) {
+    throw new Error("You cannot delete the manager profile currently signed in.");
+  }
+
+  await deleteUser(userId, { actor: getActorLabel(session), source: "Manager user management" });
+
+  revalidatePath("/");
+  revalidatePath("/manager");
+  revalidatePath("/login");
+  revalidatePath("/design");
+  revalidatePath("/onsite/[ownerId]", "page");
 }
 
 export async function updateUserAvailabilityAction(userId: string, actor: string, formData: FormData) {
@@ -264,8 +318,10 @@ export async function updateTaskCoverageAction(taskId: string, formData: FormDat
     return;
   }
 
-  await updateTask(taskId, patch, { actor, source: "Coverage panel" });
+  const task = await updateTask(taskId, patch, { actor, source: "Coverage panel" });
+  await syncTaskCalendarEvent(task, { actor });
 
   revalidatePath("/manager");
+  revalidatePath("/calendar");
   revalidatePath(`/tasks/${taskId}`);
 }

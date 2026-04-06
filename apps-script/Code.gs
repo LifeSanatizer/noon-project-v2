@@ -95,8 +95,19 @@ function doPost(e) {
     if (action === "deleteTask") return jsonResponse_({ ok: true, data: deleteTask_(payload.taskId, payload.expectedUpdatedAtIso) });
     if (action === "appendUser") return jsonResponse_({ ok: true, data: appendUser_(payload.user) });
     if (action === "updateUser") return jsonResponse_({ ok: true, data: updateUser_(payload.user, payload.expectedUpdatedAtIso) });
+    if (action === "deleteUser") return jsonResponse_({ ok: true, data: deleteUser_(payload.userId, payload.expectedUpdatedAtIso) });
     if (action === "appendActivity") return jsonResponse_({ ok: true, data: appendActivity_(payload.entry) });
     if (action === "archiveActivity") return jsonResponse_({ ok: true, data: archiveActivity_() });
+    if (action === "ensureCalendarSchema") return jsonResponse_({ ok: true, data: ensureCalendarSchema_(payload) });
+    if (action === "readPlannerEvents") return jsonResponse_({ ok: true, data: { rows: readRows_("plannerEvents", true) } });
+    if (action === "appendPlannerEvent") return jsonResponse_({ ok: true, data: appendPlannerEvent_(payload.event) });
+    if (action === "updatePlannerEvent") return jsonResponse_({ ok: true, data: updatePlannerEvent_(payload.event, payload.expectedUpdatedAtIso) });
+    if (action === "deletePlannerEvent") return jsonResponse_({ ok: true, data: deletePlannerEvent_(payload.eventId, payload.expectedUpdatedAtIso) });
+    if (action === "readAvailabilityEntries") return jsonResponse_({ ok: true, data: { rows: readRows_("availabilityEntries", true) } });
+    if (action === "appendAvailabilityEntry") return jsonResponse_({ ok: true, data: appendAvailabilityEntry_(payload.entry) });
+    if (action === "updateAvailabilityEntry") return jsonResponse_({ ok: true, data: updateAvailabilityEntry_(payload.entry, payload.expectedUpdatedAtIso) });
+    if (action === "deleteAvailabilityEntry") return jsonResponse_({ ok: true, data: deleteAvailabilityEntry_(payload.entryId, payload.expectedUpdatedAtIso) });
+    if (action === "rebuildCalendarViews") return jsonResponse_({ ok: true, data: rebuildCalendarViews_() });
 
     throw appError_("UNKNOWN_ACTION", "Unknown Apps Script action.", 400);
   } catch (error) {
@@ -173,6 +184,11 @@ function appendUser_(user) {
 
 function updateUser_(user, expectedUpdatedAtIso) {
   updateRecordById_("users", USER_HEADERS, "userId", user.userId, user, expectedUpdatedAtIso);
+  return { ok: true };
+}
+
+function deleteUser_(userId, expectedUpdatedAtIso) {
+  deleteRecordById_("users", "userId", userId, expectedUpdatedAtIso);
   return { ok: true };
 }
 
@@ -449,6 +465,15 @@ function getConfig_() {
       tasks: properties.getProperty("TASKS_SHEET_NAME") || "Tasks",
       users: properties.getProperty("USERS_SHEET_NAME") || "Users",
       activity: properties.getProperty("ACTIVITY_SHEET_NAME") || "Activity",
+      plannerEvents: properties.getProperty("PLANNER_EVENTS_SHEET_NAME") || "PlannerEventsRaw",
+      availabilityEntries: properties.getProperty("AVAILABILITY_ENTRIES_SHEET_NAME") || "AvailabilityRaw",
+      plannerHome: properties.getProperty("PLANNER_HOME_SHEET_NAME") || "Planner_Home",
+      plannerQ2: properties.getProperty("PLANNER_Q2_SHEET_NAME") || "Planner_Q2_HW",
+      plannerP1: properties.getProperty("PLANNER_P1_SHEET_NAME") || "Planner_P1",
+      plannerTopical: properties.getProperty("PLANNER_TOPICAL_SHEET_NAME") || "Planner_Topical",
+      availabilityMonth: properties.getProperty("AVAILABILITY_MONTH_SHEET_NAME") || "Availability_Month",
+      availabilityHolidays: properties.getProperty("AVAILABILITY_HOLIDAYS_SHEET_NAME") || "Availability_Holidays",
+      coverageImpact: properties.getProperty("COVERAGE_IMPACT_SHEET_NAME") || "Coverage_Impact",
     },
     activityRetentionDays: Number(properties.getProperty("ACTIVITY_RETENTION_DAYS") || 120),
   };

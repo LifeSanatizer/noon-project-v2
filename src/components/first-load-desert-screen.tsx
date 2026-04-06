@@ -19,7 +19,7 @@ export function FirstLoadDesertScreen({ sessionRole }: FirstLoadDesertScreenProp
   const pathname = usePathname();
   const [activeLine, setActiveLine] = useState(0);
   const previousPathnameRef = useRef<string | null>(null);
-  const roleLabel = sessionRole === "manager" ? "Manager" : sessionRole === "onsite" ? "Onsite" : sessionRole === "design" ? "Design" : "Workspace";
+  const roleLabel = sessionRole === "manager" ? "Manager" : sessionRole === "onsite" ? "Onsite" : "Workspace";
 
   useEffect(() => {
     const root = document.documentElement;

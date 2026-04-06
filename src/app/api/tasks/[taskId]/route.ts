@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { toErrorResponse } from "@/lib/api-response";
 import { requireRequestRole } from "@/lib/auth/route";
+import { deleteTaskCalendarEvents, syncTaskCalendarEvent } from "@/lib/calendar-store";
 import { deleteTask, getTaskById, updateTask } from "@/lib/store";
 import { getValidationErrorMessage, taskUpdateSchema } from "@/lib/validation";
 
@@ -42,6 +43,7 @@ export async function PATCH(request: Request, { params }: RouteProps) {
       actor,
       source: typeof parsed.data.lastUpdatedBy === "string" && parsed.data.lastUpdatedBy ? parsed.data.lastUpdatedBy : "Tasks API",
     });
+    await syncTaskCalendarEvent(task, { actor });
     return NextResponse.json(task);
   } catch (error) {
     return toErrorResponse(error);
@@ -58,6 +60,7 @@ export async function DELETE(request: Request, { params }: RouteProps) {
       actor: "Manager",
       source: "Tasks API",
     });
+    await deleteTaskCalendarEvents(taskId);
 
     return NextResponse.json({ ok: true });
   } catch (error) {

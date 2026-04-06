@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { LockKeyhole, LogIn } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
+import { SearchableCombobox } from "@/components/searchable-combobox";
 import { signInAction } from "@/app/actions";
 import type { Role, User } from "@/lib/types";
 
@@ -48,17 +49,19 @@ export function LoginForm({ nextPath, roles, users, error }: LoginFormProps) {
         </label>
         <label>
           {roleLabels[role]} user
-          <select disabled={activeUsers.length === 0} name="userId" onChange={(event) => setUserId(event.target.value)} value={userId}>
-            {activeUsers.length === 0 ? (
-              <option value="">No active {roleLabels[role].toLowerCase()} users</option>
-            ) : (
-              activeUsers.map((user) => (
-                <option key={user.userId} value={user.userId}>
-                  {user.name} {user.market ? `· ${user.market}` : ""}
-                </option>
-              ))
-            )}
-          </select>
+          <input name="userId" type="hidden" value={userId} />
+          <SearchableCombobox
+            disabled={activeUsers.length === 0}
+            emptyLabel={`No active ${roleLabels[role].toLowerCase()} users`}
+            onChange={setUserId}
+            options={activeUsers.map((user) => ({
+              value: user.userId,
+              label: `${user.name}${user.market ? ` - ${user.market}` : ""}`,
+              keywords: `${user.name} ${user.market} ${user.email}`,
+            }))}
+            placeholder={`Type a ${roleLabels[role].toLowerCase()} name`}
+            value={userId}
+          />
         </label>
         <label>
           Access code

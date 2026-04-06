@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertOctagon, BriefcaseBusiness, CalendarClock, LayoutDashboard, Palette, Rocket, ShieldCheck, UsersRound } from "lucide-react";
+import { AlertOctagon, BriefcaseBusiness, CalendarClock, CalendarRange, LayoutDashboard, Rocket, ShieldCheck, UsersRound } from "lucide-react";
 import { AvailabilityBadge } from "@/components/availability-badge";
 import { Avatar } from "@/components/avatar";
 import { PageHeader } from "@/components/page-header";
@@ -12,7 +12,7 @@ export default async function HomePage() {
   const dashboard = buildManagerDashboard(tasks, users);
   const onsiteUsers = users.filter((user) => user.role === "onsite" && user.isActive);
   const availableOnsiteUsers = onsiteUsers.filter((user) => !isUserOutToday(user));
-  const roleLabel = session?.role === "manager" ? "Manager" : session?.role === "onsite" ? "Onsite" : session?.role === "design" ? "Design" : "Workspace";
+  const roleLabel = session?.role === "manager" ? "Manager" : session?.role === "onsite" ? "Onsite" : "Workspace";
 
   const roleConfig =
     session?.role === "onsite"
@@ -29,25 +29,11 @@ export default async function HomePage() {
             { label: "Tomorrow", value: dashboard.counts.goLiveTomorrow, icon: AlertOctagon },
           ],
         }
-      : session?.role === "design"
-        ? {
-            title: "Design workspace",
-            description: "Keep asset readiness visible, spot missing files quickly, and stay ahead of anything that can block go-live.",
-            spotlightTitle: "Creative follow-up, without the clutter.",
-            spotlightCopy: "Use the design queue to review briefs, missing assets, and checks due today while keeping launch pressure in view.",
-            primaryHref: "/design",
-            highlightLabels: [
-              { label: "Design checks", value: dashboard.counts.designChecksToday, icon: Palette },
-              { label: "Briefs due", value: dashboard.counts.briefsDueToday, icon: CalendarClock },
-              { label: "Overdue briefs", value: dashboard.counts.overdueBriefs, icon: AlertOctagon },
-              { label: "Live today", value: dashboard.counts.goLiveToday, icon: Rocket },
-            ],
-          }
         : {
             title: "Manager workspace",
             description: "Use this as your launch desk: jump straight into planning, coverage decisions, timeline edits, and execution follow-up.",
             spotlightTitle: "Everything important is one click away.",
-            spotlightCopy: "Manager covers planning and risk, onsite covers launches and briefs, and design tracks asset readiness. Start with the lane that matches your day.",
+            spotlightCopy: "Manager covers planning and risk, onsite covers launches and briefs, and Calendar keeps campaigns, availability, and long-range planning visible in one place.",
             primaryHref: "/manager",
             highlightLabels: [
               { label: "Go live today", value: dashboard.counts.goLiveToday, icon: Rocket },
@@ -108,14 +94,14 @@ export default async function HomePage() {
           <p>Select your name, check what must go live, what still needs briefing, and what is coming next.</p>
           <span className="card-action">Open onsite boards</span>
         </Link>
-        <Link className={`hero-card ${roleConfig.primaryHref === "/design" ? "hero-card-priority" : ""}`} href="/design">
+        <Link className="hero-card" href="/calendar">
           <span className="card-kicker">
-            <Palette size={16} />
-            Design queue
+            <CalendarRange size={16} />
+            Calendar workspace
           </span>
-          <strong>{dashboard.counts.designChecksToday} design checks due today</strong>
-          <p>Review briefs, chase missing assets, and quickly see where final files are still blocking launches.</p>
-          <span className="card-action">Open design queue</span>
+          <strong>Shared planner, availability, and impact views</strong>
+          <p>Check Q2 HW, P1, Topical, availability calendars, and conflict impact in one place with month and timeline views.</p>
+          <span className="card-action">Open calendar workspace</span>
         </Link>
       </section>
 

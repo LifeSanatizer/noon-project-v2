@@ -7,6 +7,7 @@ import {
   appendTaskRow,
   appendUserRow,
   deleteTaskRow,
+  deleteUserRow,
   hasGoogleSheetsConfig,
   readActivityRows,
   readTaskRows,
@@ -174,6 +175,7 @@ function summarizeTaskAction(action: ActivityAction, actor: string, task: Task) 
 
 function summarizeUserAction(action: ActivityAction, actor: string, user: User) {
   if (action === "user_created") return `${actor} created user ${user.name}`;
+  if (action === "user_deleted") return `${actor} deleted user ${user.name}`;
   if (action === "user_availability_updated") return `${actor} updated availability for ${user.name}`;
   return `${actor} updated user ${user.name}`;
 }
@@ -206,6 +208,41 @@ function validateTaskAssignments(task: Partial<Task>, users: User[]) {
 function validateUserWrite(user: Partial<User>) {
   if (user.availabilityStatus === "out" && !user.outUntil) {
     throw new AppError("Out status requires an out-until date.", { code: "INVALID_REFERENCE", status: 409 });
+  }
+}
+
+async function validateUserTaskReferences(existing: User | null, nextUser: Partial<User>) {
+  const userId = existing?.userId || nextUser.userId;
+  if (!userId) return;
+
+  const tasks = await readTasks();
+  const referencedTasks = tasks.filter(
+    (task) => task.assignedOwner === userId || task.backupOwner === userId || task.designOwner === userId,
+  );
+
+  if (referencedTasks.length === 0) return;
+
+  const mergedRole = nextUser.role || existing?.role;
+  const mergedActive = nextUser.isActive ?? existing?.isActive ?? true;
+
+  const blocksOnsiteAssignments = referencedTasks.some(
+    (task) => (task.assignedOwner === userId || task.backupOwner === userId) && (mergedRole !== "onsite" || !mergedActive),
+  );
+  if (blocksOnsiteAssignments) {
+    throw new AppError("This user is assigned to onsite task coverage. Reassign those tasks before changing role or deactivating.", {
+      code: "INVALID_REFERENCE",
+      status: 409,
+    });
+  }
+
+  const blocksDesignAssignments = referencedTasks.some(
+    (task) => task.designOwner === userId && (!["design", "manager"].includes(mergedRole || "") || !mergedActive),
+  );
+  if (blocksDesignAssignments) {
+    throw new AppError("This user is assigned as a design owner. Reassign those tasks before changing role or deactivating.", {
+      code: "INVALID_REFERENCE",
+      status: 409,
+    });
   }
 }
 
@@ -281,6 +318,27 @@ async function logUserActivity(existing: User | null, user: User, meta: Mutation
     businessTime: stamp.businessTime,
     loggedAtIso: stamp.loggedAtIso,
     changedFields: changes,
+  });
+}
+
+async function logUserDeletion(user: User, meta: MutationMeta = {}) {
+  const actor = meta.actor || meta.source || "App";
+  const source = meta.source || actor;
+  const stamp = getDubaiTimestampParts();
+
+  await appendActivity({
+    activityId: `LOG-${randomUUID().slice(0, 8).toUpperCase()}`,
+    entityType: "user",
+    entityId: user.userId,
+    entityLabel: user.name,
+    action: "user_deleted",
+    actor,
+    source,
+    summary: summarizeUserAction("user_deleted", actor, user),
+    businessDate: stamp.businessDate,
+    businessTime: stamp.businessTime,
+    loggedAtIso: stamp.loggedAtIso,
+    changedFields: buildFieldChanges(user, {}),
   });
 }
 
@@ -544,7 +602,11 @@ export async function updateUser(userId: string, patch: Partial<User>, meta: Mut
   if (!existing) {
     throw new AppError(`User ${userId} not found.`, { code: "NOT_FOUND", status: 404 });
   }
+  if (patch.email && users.some((user) => user.userId !== userId && user.email.toLowerCase() === patch.email!.toLowerCase())) {
+    throw new AppError(`User email ${patch.email} already exists.`, { code: "DUPLICATE_EMAIL", status: 409 });
+  }
   validateUserWrite({ ...existing, ...patch });
+  await validateUserTaskReferences(existing, patch);
   const stamp = getDubaiTimestampParts();
 
   const updated = {
@@ -563,6 +625,26 @@ export async function updateUser(userId: string, patch: Partial<User>, meta: Mut
   await logUserActivity(existing, updated, meta);
 
   return updated;
+}
+
+export async function deleteUser(userId: string, meta: MutationMeta = {}) {
+  const users = await readUsers();
+  const existing = users.find((user) => user.userId === userId);
+  if (!existing) {
+    throw new AppError(`User ${userId} not found.`, { code: "NOT_FOUND", status: 404 });
+  }
+
+  await validateUserTaskReferences(existing, { isActive: false, role: existing.role });
+
+  if (hasGoogleSheetsConfig()) {
+    await deleteUserRow(userId, existing.updatedAtIso);
+  } else {
+    inMemoryUsers = inMemoryUsers.filter((user) => user.userId !== userId);
+  }
+
+  await logUserDeletion(existing, meta);
+
+  return existing;
 }
 
 export async function getActivityLog() {

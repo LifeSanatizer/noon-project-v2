@@ -1,4 +1,11 @@
-import { createTaskAction, createUserAction, updateTaskCoverageAction, updateUserAvailabilityAction } from "@/app/actions";
+import {
+  createTaskAction,
+  createUserAction,
+  deleteUserAction,
+  updateTaskCoverageAction,
+  updateUserAction,
+  updateUserAvailabilityAction,
+} from "@/app/actions";
 import {
   AlertOctagon,
   CalendarClock,
@@ -18,18 +25,26 @@ import { Avatar } from "@/components/avatar";
 import { ManagerActivityLog } from "@/components/manager-activity-log";
 import { ManagerGanttChart } from "@/components/manager-gantt-chart";
 import { PageHeader } from "@/components/page-header";
+import { SearchableSelectField } from "@/components/searchable-select-field";
 import { StatCard } from "@/components/stat-card";
 import { TaskTable } from "@/components/task-table";
+import { requireRoleAccess } from "@/lib/auth/server";
 import { todayIso } from "@/lib/date";
 import { markets, priorities, requestTypes, workflowStatuses } from "@/lib/types";
 import { getActivityLog, getTasks, getUsers } from "@/lib/store";
 import { buildManagerDashboard, isUserOutToday } from "@/lib/task-utils";
 
 export default async function ManagerPage() {
+  const session = await requireRoleAccess(["manager"]);
   const [users, tasks, activityLog] = await Promise.all([getUsers(), getTasks(), getActivityLog()]);
   const dashboard = buildManagerDashboard(tasks, users);
   const onsiteUsers = users.filter((user) => user.role === "onsite" && user.isActive);
   const availableOnsiteUsers = onsiteUsers.filter((user) => !isUserOutToday(user));
+  const managedUsers = [...users].sort((left, right) => {
+    if (left.isActive !== right.isActive) return Number(right.isActive) - Number(left.isActive);
+    if (left.role !== right.role) return left.role.localeCompare(right.role);
+    return left.name.localeCompare(right.name);
+  });
   const today = todayIso();
 
   return (
@@ -79,16 +94,13 @@ export default async function ManagerPage() {
               Category
               <input name="category" />
             </label>
-            <label className="full-width">
-              Request type
-              <select defaultValue="Top Carousel" name="requestType">
-                {requestTypes.map((requestType) => (
-                  <option key={requestType} value={requestType}>
-                    {requestType}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SearchableSelectField
+              fullWidth
+              label="Request type"
+              name="requestType"
+              options={requestTypes.map((requestType) => ({ value: requestType, label: requestType }))}
+              value="Top Carousel"
+            />
             <label>
               Market
               <select defaultValue="UAE" name="market">
@@ -119,28 +131,18 @@ export default async function ManagerPage() {
                 ))}
               </select>
             </label>
-            <label>
-              Assigned owner
-              <select defaultValue="" name="assignedOwner">
-                <option value="">Unassigned</option>
-                {onsiteUsers.map((user) => (
-                  <option key={user.userId} value={user.userId}>
-                    {user.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Backup owner
-              <select defaultValue="" name="backupOwner">
-                <option value="">None</option>
-                {onsiteUsers.map((user) => (
-                  <option key={user.userId} value={user.userId}>
-                    {user.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SearchableSelectField
+              label="Assigned owner"
+              name="assignedOwner"
+              options={[{ value: "", label: "Unassigned" }, ...onsiteUsers.map((user) => ({ value: user.userId, label: user.name, keywords: `${user.market} ${user.email}` }))]}
+              value=""
+            />
+            <SearchableSelectField
+              label="Backup owner"
+              name="backupOwner"
+              options={[{ value: "", label: "None" }, ...onsiteUsers.map((user) => ({ value: user.userId, label: user.name, keywords: `${user.market} ${user.email}` }))]}
+              value=""
+            />
             <label>
               Requested start
               <input name="requestedStartDate" type="date" />
@@ -222,6 +224,109 @@ export default async function ManagerPage() {
           </button>
         </form>
       </details>
+
+      <section className="panel section-panel" id="user-management">
+        <div className="panel-header">
+          <h2 className="panel-title">
+            <SquareUserRound size={16} />
+            User management
+          </h2>
+          <span>{managedUsers.length} users</span>
+        </div>
+
+        <div className="user-admin-grid">
+          {managedUsers.map((user) => {
+            const submitUserUpdate = updateUserAction.bind(null, user.userId);
+            const submitUserDelete = deleteUserAction.bind(null, user.userId);
+            const isCurrentManager = session.userId === user.userId;
+
+            return (
+              <details className="user-admin-card" key={user.userId}>
+                <summary className="user-admin-summary">
+                  <div className="pill-inline">
+                    <Avatar avatarUrl={user.avatarUrl} flairRole={user.role} name={user.name} />
+                    <div className="availability-user-copy">
+                      <strong>{user.name}</strong>
+                      <span>
+                        {user.role} · {user.market} · {user.email || "No email"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="user-admin-summary-meta">
+                    <span className={user.isActive ? "status-chip status-chip-ready" : "status-chip status-chip-pending"}>
+                      {user.isActive ? "Active" : "Inactive"}
+                    </span>
+                    <span className="status-chip">{user.userId}</span>
+                  </div>
+                </summary>
+
+                <form action={submitUserUpdate} className="compact-admin-form user-admin-form">
+                  <div className="field-grid compact-field-grid">
+                    <label>
+                      Name
+                      <input defaultValue={user.name} name="name" required />
+                    </label>
+                    <label>
+                      Email
+                      <input defaultValue={user.email} name="email" type="email" />
+                    </label>
+                    <label>
+                      Role
+                      <select defaultValue={user.role} name="role">
+                        <option value="onsite">Onsite</option>
+                        <option value="manager">Manager</option>
+                        <option value="design">Design</option>
+                      </select>
+                    </label>
+                    <label>
+                      Market
+                      <input defaultValue={user.market} name="market" />
+                    </label>
+                    <label>
+                      Time zone
+                      <input defaultValue={user.timeZone || ""} name="timeZone" />
+                    </label>
+                    <label>
+                      Phone
+                      <input defaultValue={user.phone || ""} name="phone" />
+                    </label>
+                    <label>
+                      Status
+                      <select defaultValue={String(user.isActive)} name="isActive">
+                        <option value="true">Active</option>
+                        <option value="false">Inactive</option>
+                      </select>
+                    </label>
+                    <label className="full-width">
+                      Profile image URL
+                      <input defaultValue={user.avatarUrl || ""} name="avatarUrl" />
+                    </label>
+                  </div>
+
+                  <div className="user-admin-actions">
+                    <button className="secondary-button activity-log-button" type="submit">
+                      Save user
+                    </button>
+                    <button
+                      className="danger-button activity-log-button"
+                      disabled={isCurrentManager}
+                      formAction={submitUserDelete}
+                      formNoValidate
+                      type="submit"
+                    >
+                      Delete user
+                    </button>
+                  </div>
+
+                  {isCurrentManager ? (
+                    <p className="user-admin-note">The manager profile currently signed in cannot be deleted from this panel.</p>
+                  ) : null}
+                </form>
+              </details>
+            );
+          })}
+        </div>
+      </section>
 
       <section className="panel section-panel" id="onsite-availability">
         <div className="panel-header">

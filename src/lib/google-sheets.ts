@@ -15,6 +15,7 @@ type AppsScriptAction =
   | "deleteTask"
   | "appendUser"
   | "updateUser"
+  | "deleteUser"
   | "appendActivity"
   | "archiveActivity";
 
@@ -239,6 +240,10 @@ export async function appendUserRow(user: User) {
 
 export async function updateUserRow(user: User, expectedUpdatedAtIso?: string) {
   await withAppsScriptRetry(() => callAppsScript("updateUser", { user, expectedUpdatedAtIso }));
+}
+
+export async function deleteUserRow(userId: string, expectedUpdatedAtIso?: string) {
+  await withAppsScriptRetry(() => callAppsScript("deleteUser", { userId, expectedUpdatedAtIso }));
 }
 
 export async function appendActivityRow(entry: ActivityLogEntry) {

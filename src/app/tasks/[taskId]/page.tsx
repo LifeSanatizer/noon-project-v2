@@ -2,6 +2,7 @@ import { FilePenLine, Trash2 } from "lucide-react";
 import { deleteTaskAction, updateTaskAction } from "@/app/actions";
 import { getSession } from "@/lib/auth/server";
 import { PageHeader } from "@/components/page-header";
+import { SearchableSelectField } from "@/components/searchable-select-field";
 import { deploymentStatuses, markets, priorities, requestTypes, workflowStatuses } from "@/lib/types";
 import { getTaskById, getUsers } from "@/lib/store";
 
@@ -71,16 +72,13 @@ export default async function TaskDetailPage({ params }: TaskDetailPageProps) {
             Category
             <input defaultValue={task.category} name="category" />
           </label>
-          <label className="full-width">
-            Request type
-            <select defaultValue={task.requestType} name="requestType">
-              {requestTypes.map((requestType) => (
-                <option key={requestType} value={requestType}>
-                  {requestType}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelectField
+            fullWidth
+            label="Request type"
+            name="requestType"
+            options={requestTypes.map((requestType) => ({ value: requestType, label: requestType }))}
+            value={task.requestType}
+          />
           <label>
             Market
             <select defaultValue={task.market} name="market">
@@ -111,28 +109,18 @@ export default async function TaskDetailPage({ params }: TaskDetailPageProps) {
               ))}
             </select>
           </label>
-          <label>
-            Assigned owner
-            <select defaultValue={task.assignedOwner} name="assignedOwner">
-              <option value="">Unassigned</option>
-              {onsiteUsers.map((user) => (
-                <option key={user.userId} value={user.userId}>
-                  {user.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Backup owner
-            <select defaultValue={task.backupOwner} name="backupOwner">
-              <option value="">None</option>
-              {onsiteUsers.map((user) => (
-                <option key={user.userId} value={user.userId}>
-                  {user.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SearchableSelectField
+            label="Assigned owner"
+            name="assignedOwner"
+            options={[{ value: "", label: "Unassigned" }, ...onsiteUsers.map((user) => ({ value: user.userId, label: user.name, keywords: `${user.market} ${user.email}` }))]}
+            value={task.assignedOwner}
+          />
+          <SearchableSelectField
+            label="Backup owner"
+            name="backupOwner"
+            options={[{ value: "", label: "None" }, ...onsiteUsers.map((user) => ({ value: user.userId, label: user.name, keywords: `${user.market} ${user.email}` }))]}
+            value={task.backupOwner}
+          />
           <label>
             Requested start
             <input defaultValue={task.requestedStartDate} name="requestedStartDate" type="date" />

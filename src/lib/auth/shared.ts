@@ -58,12 +58,12 @@ function isRole(value: string): value is Role {
 }
 
 export function getConfiguredRoles() {
-  return (["manager", "onsite", "design"] as Role[]).filter((role) => Boolean(process.env[rolePasswordEnvMap[role]]));
+  return (["manager", "onsite"] as Role[]).filter((role) => Boolean(process.env[rolePasswordEnvMap[role]]));
 }
 
 export function getDefaultPathForRole(role: Role) {
   if (role === "manager") return "/manager";
-  if (role === "design") return "/design";
+  if (role === "design") return "/";
   return "/onsite";
 }
 
@@ -89,8 +89,12 @@ export function getAllowedRolesForPath(pathname: string): Role[] | null {
     return ["manager"];
   }
 
+  if (pathname.startsWith("/calendar") || pathname.startsWith("/api/calendar")) {
+    return ["manager", "onsite"];
+  }
+
   if (pathname.startsWith("/design") || pathname.startsWith("/api/dashboard/design")) {
-    return ["manager", "design"];
+    return ["manager", "onsite"];
   }
 
   if (pathname.startsWith("/onsite") || pathname.startsWith("/api/dashboard/onsite")) {

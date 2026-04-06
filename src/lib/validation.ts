@@ -112,6 +112,7 @@ const userCreateShape = {
   availabilityStatus: z.enum(["in", "out"]).default("in"),
   outUntil: optionalDateString(),
   availabilityNote: optionalTrimmedString(200),
+  isActive: z.boolean().default(true),
 };
 
 export const userCreateSchema = z.object(userCreateShape);

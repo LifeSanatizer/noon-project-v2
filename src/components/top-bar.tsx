@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, House, LayoutDashboard, LogOut, Palette, UsersRound } from "lucide-react";
+import { CalendarDays, CalendarRange, House, LayoutDashboard, LogOut, UsersRound } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { ClockStrip } from "@/components/clock-strip";
 import {
@@ -115,8 +115,8 @@ export function TopBar({ sessionRole, sessionUserId, sessionUserName }: TopBarPr
       async function loadSelectedSessionUser() {
         if (!sessionUserId) {
           setProfile({
-            label: sessionUserName || (sessionRole === "manager" ? "Manager workspace" : sessionRole === "design" ? "Design workspace" : "Onsite workspace"),
-            subtitle: sessionRole === "manager" ? "Team overview" : sessionRole === "design" ? "Asset tracking" : "Choose your workspace",
+            label: sessionUserName || (sessionRole === "manager" ? "Manager workspace" : sessionRole === "onsite" ? "Onsite workspace" : "Workspace"),
+            subtitle: sessionRole === "manager" ? "Team overview" : sessionRole === "onsite" ? "Choose your workspace" : "Tracker overview",
             role: sessionRole || "workspace",
           });
           return true;
@@ -191,12 +191,7 @@ export function TopBar({ sessionRole, sessionUserId, sessionUserName }: TopBarPr
         return;
       }
 
-      if (pathname === "/design") {
-        await loadSelectedSessionUser();
-        return;
-      }
-
-      if (pathname === "/onsite") {
+      if (pathname === "/onsite" || pathname === "/calendar") {
         await loadSelectedSessionUser();
         return;
       }
@@ -267,7 +262,7 @@ export function TopBar({ sessionRole, sessionUserId, sessionUserName }: TopBarPr
         { href: "/", label: "Home", icon: House, roles: ["manager", "onsite", "design"] as Role[] },
         { href: "/onsite", label: "Onsite", icon: UsersRound, roles: ["manager", "onsite"] as Role[] },
         { href: "/manager", label: "Manager", icon: LayoutDashboard, roles: ["manager"] as Role[] },
-        { href: "/design", label: "Design", icon: Palette, roles: ["manager", "design"] as Role[] },
+        { href: "/calendar", label: "Calendar", icon: CalendarRange, roles: ["manager", "onsite"] as Role[] },
       ].filter((link) => (sessionRole ? link.roles.includes(sessionRole) : false)),
     [sessionRole],
   );

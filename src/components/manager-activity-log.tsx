@@ -18,6 +18,7 @@ const actionLabels: Record<ActivityAction, string> = {
   task_schedule_updated: "Timeline updated",
   user_created: "User created",
   user_updated: "User updated",
+  user_deleted: "User deleted",
   user_availability_updated: "Availability updated",
 };
 
